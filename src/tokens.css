@@ -1,0 +1,72 @@
+/* PetCare Semantic Design Tokens — Warm Clinical & Compassionate Senior Care Palette */
+:root {
+  /* Fonts */
+  --font-sans: 'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+  /* Surfaces (60% neutral warm paper, 30% structured containers) */
+  --bg-canvas: #faf8f4;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3efe8;
+  --bg-muted: #e9e3d8;
+  --bg-elevated: #ffffff;
+
+  /* Borders */
+  --border-subtle: #e3dcd0;
+  --border-strong: #c8bfb0;
+
+  /* Text (WCAG AA/AAA compliant on canvas & white) */
+  --text-primary: #1d2420;
+  --text-secondary: #46504a;
+  --text-muted: #5d6761;
+  --text-inverse: #ffffff;
+
+  /* Brand Accent (10% primary calm veterinary sage-teal + warm terracotta secondary) */
+  --brand-primary: #1b5c51;
+  --brand-primary-hover: #14473e;
+  --brand-primary-soft: #e5f2ef;
+  --brand-primary-border: #b3d8cf;
+  --brand-accent: #b35532;
+  --brand-accent-soft: #faece6;
+  --brand-accent-border: #e6c2b4;
+
+  /* Risk & Clinical Semantic States */
+  --status-safe-bg: #e7f4ec;
+  --status-safe-border: #b4dfc4;
+  --status-safe-text: #145937;
+
+  --status-warn-bg: #fdf3e1;
+  --status-warn-border: #e9c584;
+  --status-warn-text: #844a07;
+
+  --status-danger-bg: #fdebec;
+  --status-danger-border: #efb2b6;
+  --status-danger-text: #9f1d27;
+
+  --status-info-bg: #e9f2f8;
+  --status-info-border: #bad4e8;
+  --status-info-text: #194d74;
+
+  /* Chart Tokens */
+  --chart-1: #1b5c51;
+  --chart-2: #b35532;
+  --chart-3: #2a6f97;
+  --chart-4: #9a6b16;
+  --chart-5: #6d4c7d;
+
+  /* Radius & Elevation */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 9999px;
+  --shadow-xs: 0 1px 2px rgba(29, 36, 32, 0.05);
+  --shadow-sm: 0 2px 8px rgba(29, 36, 32, 0.06);
+
+  /* Motion */
+  --dur-micro: 120ms;
+  --dur-short: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout */
+  --container-max: 1240px;
+}
