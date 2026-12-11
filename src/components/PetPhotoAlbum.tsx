@@ -26,6 +26,7 @@ import type {
   PetPhoto,
   PetProfile,
 } from '../types/petcare';
+import { BACKDROP_INTENSITY_PRESETS } from './AmbientBackdrop';
 
 interface PetPhotoAlbumProps {
   pet: PetProfile;
@@ -355,8 +356,8 @@ export function PetPhotoAlbum({
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="배경 은은함 정도">
               {(
                 [
-                  { id: 'subtle', label: '매우 은은하게 (추천)' },
-                  { id: 'soft', label: '은은하게' },
+                  { id: 'subtle', label: '은은하게 (추천)' },
+                  { id: 'soft', label: '부드럽게' },
                   { id: 'clear', label: '선명하게' },
                 ] as { id: BackdropIntensity; label: string }[]
               ).map((opt) => {
@@ -387,7 +388,7 @@ export function PetPhotoAlbum({
               롤링 전환 간격
             </div>
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="롤링 전환 간격">
-              {([12, 20, 30] as const).map((sec) => {
+              {([5, 10, 20] as const).map((sec) => {
                 const active = backdropSettings.intervalSeconds === sec;
                 return (
                   <button
@@ -410,8 +411,51 @@ export function PetPhotoAlbum({
           </div>
         </div>
 
+        {/* Live Backdrop Preview Strip */}
+        {photos.length > 0 && backdropSettings.mode !== 'off' && profilePhoto && (
+          <div className="mt-4 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-subtle)]">
+            <div className="relative h-28 w-full overflow-hidden">
+              <img
+                src={
+                  backdropSettings.mode === 'rolling' && rollingPool.length > 0
+                    ? rollingPool[0].dataUrl
+                    : profilePhoto.dataUrl
+                }
+                alt=""
+                aria-hidden="true"
+                className="h-full w-full object-cover object-center"
+                style={{
+                  filter: `blur(${BACKDROP_INTENSITY_PRESETS[backdropSettings.intensity].blurPx}px) saturate(${BACKDROP_INTENSITY_PRESETS[backdropSettings.intensity].saturate})`,
+                  transform:
+                    BACKDROP_INTENSITY_PRESETS[backdropSettings.intensity].blurPx > 0
+                      ? 'scale(1.04)'
+                      : 'none',
+                }}
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `linear-gradient(180deg, ${BACKDROP_INTENSITY_PRESETS[backdropSettings.intensity].veilTop} 0%, ${BACKDROP_INTENSITY_PRESETS[backdropSettings.intensity].veilBottom} 100%)`,
+                }}
+              />
+              <div className="absolute inset-0 flex items-center justify-between px-4">
+                <div className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-white/80 px-3.5 py-2 backdrop-blur-md">
+                  <div className="text-xs font-bold text-[var(--text-primary)]">
+                    실시간 배경화면 미리보기
+                  </div>
+                  <div className="text-[11px] text-[var(--text-secondary)]">
+                    {backdropSettings.mode === 'rolling'
+                      ? `${rollingPool.length}장의 사진이 ${backdropSettings.intervalSeconds}초마다 은은하게 전환됩니다 (우측 하단 컨트롤로 바로 전환 가능)`
+                      : '대표 프로필 사진이 서비스 전체 배경에 은은하게 표시됩니다'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         <p className="mt-3 text-xs text-[var(--text-muted)]">
-          배경화면은 소프트 블러와 따뜻한 린넨 베일로 부드럽게 깔리며, 모든 건강 기록·차트 카드의 가독성을 유지합니다. (수의사 리포트 인쇄 시 배경은 자동 제외됩니다.)
+          배경화면은 소프트 블러와 따뜻한 린넨 베일, 반투명 글래스 카드로 부드럽게 조화되며, 수의사 리포트 인쇄 시 배경은 자동 제외됩니다.
         </p>
       </section>
 

@@ -7,14 +7,19 @@
   /* Surfaces (60% neutral warm paper, 30% structured containers) */
   --bg-canvas: #faf8f4;
   --bg-surface: #ffffff;
-  --bg-surface-glass: rgba(255, 255, 255, 0.92);
+  --bg-surface-glass-subtle: rgba(255, 255, 255, 0.80);
+  --bg-surface-glass-soft: rgba(255, 255, 255, 0.76);
+  --bg-surface-glass-clear: rgba(255, 255, 255, 0.72);
   --bg-subtle: #f3efe8;
-  --bg-subtle-glass: rgba(243, 239, 232, 0.88);
+  --bg-subtle-glass: rgba(250, 248, 244, 0.74);
   --bg-muted: #e9e3d8;
   --bg-elevated: #ffffff;
-  --backdrop-veil-subtle: rgba(250, 248, 244, 0.86);
-  --backdrop-veil-soft: rgba(250, 248, 244, 0.78);
-  --backdrop-veil-clear: rgba(250, 248, 244, 0.68);
+  --backdrop-veil-subtle: rgba(250, 248, 244, 0.56);
+  --backdrop-veil-subtle-bottom: rgba(250, 248, 244, 0.72);
+  --backdrop-veil-soft: rgba(250, 248, 244, 0.40);
+  --backdrop-veil-soft-bottom: rgba(250, 248, 244, 0.58);
+  --backdrop-veil-clear: rgba(250, 248, 244, 0.24);
+  --backdrop-veil-clear-bottom: rgba(250, 248, 244, 0.42);
 
   /* Borders */
   --border-subtle: #e3dcd0;

@@ -519,8 +519,9 @@ export function App() {
 
   return (
     <div
-      className={`relative min-h-screen bg-[var(--bg-canvas)] pb-24 lg:pb-10 ${
-        hasActiveBackdrop ? 'has-ambient-backdrop' : ''
+      data-backdrop-intensity={hasActiveBackdrop ? activeBackdropSettings.intensity : 'off'}
+      className={`relative min-h-screen pb-24 lg:pb-10 ${
+        hasActiveBackdrop ? 'has-ambient-backdrop bg-transparent' : 'bg-[var(--bg-canvas)]'
       }`}
     >
       {/* Subtle Non-Intrusive Ambient Pet Photo Backdrop */}
@@ -528,7 +529,7 @@ export function App() {
 
       <div className="relative z-10">
       {/* Top Navigation Bar */}
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/82 backdrop-blur-md">
         <div
           className="mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6"
           style={{ maxWidth: 'var(--container-max)' }}

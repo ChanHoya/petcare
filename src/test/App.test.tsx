@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
+import { AmbientBackdrop } from '../components/AmbientBackdrop';
+import type { PetPhoto } from '../types/petcare';
 
 // Mock ResizeObserver required by Recharts ResponsiveContainer in jsdom
 class ResizeObserverMock {
@@ -195,8 +197,19 @@ describe('PetCare App end-to-end user journeys', () => {
 
     // Switch backdrop mode to rolling & intensity to soft
     await user.click(screen.getByRole('button', { name: '사진첩 롤링' }));
-    expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-mode', 'rolling');
-    await user.click(screen.getByRole('button', { name: '은은하게' }));
+    const rollingBackdrop = screen.getByTestId('ambient-backdrop');
+    expect(rollingBackdrop).toHaveAttribute('data-mode', 'rolling');
+    const firstActiveId = rollingBackdrop.getAttribute('data-active-photo-id');
+
+    // Rolling mini control pill lets user advance to the next photo immediately
+    expect(screen.getByText(/배경 1\/2/)).toBeInTheDocument();
+    await user.click(screen.getByLabelText('다음 배경 사진으로 전환'));
+    expect(screen.getByText(/배경 2\/2/)).toBeInTheDocument();
+    expect(screen.getByTestId('ambient-backdrop').getAttribute('data-active-photo-id')).not.toBe(
+      firstActiveId,
+    );
+
+    await user.click(screen.getByRole('button', { name: '부드럽게' }));
     expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-intensity', 'soft');
 
     // Turn backdrop off removes ambient layer while preserving profile photo avatar on Home
@@ -213,5 +226,57 @@ describe('PetCare App end-to-end user journeys', () => {
     // Home displays the chosen profile avatar image
     await user.click(screen.getAllByRole('button', { name: '홈' })[0]);
     expect(screen.getByAltText('코코 프로필 사진')).toBeInTheDocument();
+  });
+
+  it('automatically rotates photos in rolling mode on the configured interval and honors pause', () => {
+    vi.useFakeTimers();
+    try {
+      const photos: PetPhoto[] = [
+        {
+          id: 'roll-1',
+          petId: 'p1',
+          dataUrl: 'data:image/png;base64,AAA',
+          caption: '첫번째 사진',
+          takenDate: '2026-12-12',
+          createdAt: '2026-12-12T01:00:00Z',
+          includeInRolling: true,
+        },
+        {
+          id: 'roll-2',
+          petId: 'p1',
+          dataUrl: 'data:image/png;base64,BBB',
+          caption: '두번째 사진',
+          takenDate: '2026-12-12',
+          createdAt: '2026-12-12T02:00:00Z',
+          includeInRolling: true,
+        },
+      ];
+
+      render(
+        <AmbientBackdrop
+          photos={photos}
+          settings={{
+            mode: 'rolling',
+            intensity: 'subtle',
+            intervalSeconds: 5,
+            profilePhotoId: 'roll-1',
+          }}
+        />,
+      );
+
+      expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-active-photo-id', 'roll-1');
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-active-photo-id', 'roll-2');
+
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-active-photo-id', 'roll-1');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

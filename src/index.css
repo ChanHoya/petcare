@@ -55,9 +55,22 @@
 }
 
 .has-ambient-backdrop .surface-panel {
-  background-color: var(--bg-surface-glass);
+  background-color: var(--bg-surface-glass-subtle);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(227, 220, 208, 0.85);
+}
+
+.has-ambient-backdrop[data-backdrop-intensity='soft'] .surface-panel {
+  background-color: var(--bg-surface-glass-soft);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
+}
+
+.has-ambient-backdrop[data-backdrop-intensity='clear'] .surface-panel {
+  background-color: var(--bg-surface-glass-clear);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
 }
 
 .has-ambient-backdrop [role='dialog'] .surface-panel {
@@ -71,7 +84,7 @@
 }
 
 .ambient-backdrop-img {
-  transition: opacity 900ms var(--ease-standard);
+  transition: opacity 1100ms var(--ease-standard);
 }
 
 .surface-subtle {

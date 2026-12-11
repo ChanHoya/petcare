@@ -312,14 +312,14 @@ export interface PetPhoto {
 export interface PetBackdropSettings {
   mode: BackdropMode;
   intensity: BackdropIntensity;
-  intervalSeconds: 12 | 20 | 30;
+  intervalSeconds: number;
   profilePhotoId: string | null;
 }
 
 export const DEFAULT_BACKDROP_SETTINGS: PetBackdropSettings = {
   mode: 'profile',
   intensity: 'subtle',
-  intervalSeconds: 20,
+  intervalSeconds: 10,
   profilePhotoId: null,
 };
 
