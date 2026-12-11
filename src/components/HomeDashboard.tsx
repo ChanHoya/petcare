@@ -30,6 +30,8 @@ import { RiskBadge } from './RiskBadge';
 
 interface HomeDashboardProps {
   pet: PetProfile;
+  samplePets: PetProfile[];
+  hasRealPets: boolean;
   risk: RiskAssessmentResult;
   dailyRecords: DailyHealthRecord[];
   medications: Medication[];
@@ -40,7 +42,13 @@ interface HomeDashboardProps {
   onToggleMedicationToday: (medId: string) => void;
   onNavigate: (
     tab: AppTab,
-    options?: { recordSubTab?: string; careSubTab?: string; diseaseId?: string; challengeId?: string },
+    options?: {
+      recordSubTab?: string;
+      careSubTab?: string;
+      diseaseId?: string;
+      challengeId?: string;
+      newPet?: boolean;
+    },
   ) => void;
 }
 
@@ -79,6 +87,8 @@ function getStatusCell(
 
 export function HomeDashboard({
   pet,
+  samplePets,
+  hasRealPets,
   risk,
   dailyRecords,
   medications,
@@ -123,6 +133,34 @@ export function HomeDashboard({
 
   return (
     <div className="space-y-6">
+      {/* Sample Persona Onboarding Banner */}
+      {pet.isSample && (
+        <section
+          aria-label="예시 페르소나 안내"
+          className="rounded-[var(--radius-lg)] border border-[var(--brand-primary-border)] bg-[var(--brand-primary-soft)] p-4 sm:p-5"
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="text-sm font-bold text-[var(--brand-primary)]">
+                현재 예시 페르소나({samplePets.map((s) => `${s.name} ${s.ageYears}세`).join(' · ')})로 체험 중입니다
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                {hasRealPets
+                  ? '내 반려견이 이미 등록되어 있습니다. 반려견 관리에서 예시 페르소나를 정리하고 내 반려견만 남길 수 있습니다.'
+                  : '내 반려견을 등록하면 등록 직후 예시 페르소나 삭제 확인을 거쳐 내 반려견만 목록에 깔끔하게 남길 수 있습니다.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('pets', { newPet: !hasRealPets })}
+              className="btn-primary shrink-0"
+            >
+              {hasRealPets ? '반려견 목록 관리' : '내 반려견 등록하기'}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Stage 3 Emergency Banner */}
       {risk.level === 3 && (
         <section

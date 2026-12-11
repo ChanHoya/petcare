@@ -103,4 +103,63 @@ describe('PetCare App end-to-end user journeys', () => {
     expect(screen.getByText(/펫케어 \(PetCare\) 수의사 제출용 건강 요약 리포트/)).toBeInTheDocument();
     expect(screen.getByText(/노령견 9대 기초 상태 평가/)).toBeInTheDocument();
   });
+
+  it('registers a real pet and removes sample personas after confirmation so only user pet remains', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Sample persona onboarding banner is shown on Home
+    expect(screen.getByText(/현재 예시 페르소나.*체험 중입니다/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '내 반려견 등록하기' }));
+
+    // Register user's real pet
+    await user.type(screen.getByLabelText('이름 (필수)'), '초코');
+    await user.type(screen.getByLabelText('견종 (필수)'), '시츄');
+    const ageInput = screen.getByLabelText('나이 (세)');
+    await user.clear(ageInput);
+    await user.type(ageInput, '12');
+    await user.click(screen.getByRole('button', { name: '내 반려견 등록 완료' }));
+
+    // Confirmation modal prompts to remove sample personas
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
+    expect(screen.getByText(/“초코” 등록 완료! 예시 페르소나를 삭제할까요\?/)).toBeInTheDocument();
+
+    // Confirm deletion of sample personas
+    await user.click(screen.getByRole('button', { name: '예시 삭제하고 내 반려견만 남기기' }));
+
+    // Only user's real pet remains in switcher & pet list
+    const petSelect = screen.getByLabelText('관리할 반려견 선택') as HTMLSelectElement;
+    expect(petSelect.options).toHaveLength(1);
+    expect(petSelect.options[0].textContent).toContain('초코');
+    expect(petSelect.options[0].textContent).not.toContain('[예시]');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Home dashboard shows user's pet cleanly with no sample banner
+    await user.click(screen.getAllByRole('button', { name: '홈' })[0]);
+    expect(screen.getByRole('heading', { level: 1, name: '초코' })).toBeInTheDocument();
+    expect(screen.queryByText(/현재 예시 페르소나.*체험 중입니다/)).not.toBeInTheDocument();
+  });
+
+  it('allows keeping sample personas on registration and deleting them later in Pets tab', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(screen.getByRole('button', { name: '내 반려견 등록하기' }));
+    await user.type(screen.getByLabelText('이름 (필수)'), '두부');
+    await user.type(screen.getByLabelText('견종 (필수)'), '비숑');
+    await user.click(screen.getByRole('button', { name: '내 반려견 등록 완료' }));
+
+    // Choose to keep samples initially
+    await user.click(screen.getByRole('button', { name: '예시 유지하기' }));
+    const petSelect = screen.getByLabelText('관리할 반려견 선택') as HTMLSelectElement;
+    expect(petSelect.options).toHaveLength(3);
+
+    // Later click bulk remove button and confirm
+    await user.click(screen.getByRole('button', { name: /예시 페르소나 모두 삭제/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '예시 삭제하고 내 반려견만 남기기' }));
+    expect(petSelect.options).toHaveLength(1);
+    expect(petSelect.options[0].textContent).toContain('두부');
+  });
 });

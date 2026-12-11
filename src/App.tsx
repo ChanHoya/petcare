@@ -64,6 +64,7 @@ export function App() {
   const [careSubTab, setCareSubTab] = useState<CareSubTab>('diseases');
   const [focusedDiseaseId, setFocusedDiseaseId] = useState<string | undefined>(undefined);
   const [focusedChallengeId, setFocusedChallengeId] = useState<string | undefined>(undefined);
+  const [openNewPetForm, setOpenNewPetForm] = useState(false);
 
   useEffect(() => {
     saveState(state);
@@ -109,6 +110,7 @@ export function App() {
       careSubTab?: string;
       diseaseId?: string;
       challengeId?: string;
+      newPet?: boolean;
     },
   ) => {
     setActiveTab(tab);
@@ -123,6 +125,9 @@ export function App() {
     }
     if (options?.challengeId) {
       setFocusedChallengeId(options.challengeId);
+    }
+    if (options?.newPet) {
+      setOpenNewPetForm(true);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -297,15 +302,52 @@ export function App() {
     });
   };
 
+  const removePetsAndCascade = (prev: PetCareStoreState, removeIds: Set<string>, preferredActiveId?: string): PetCareStoreState => {
+    const remainingPets = prev.pets.filter((p) => !removeIds.has(p.id));
+    if (remainingPets.length === 0) return prev;
+
+    const nextHomeEnv: Record<string, string[]> = {};
+    for (const [k, v] of Object.entries(prev.homeEnvChecked)) {
+      if (!removeIds.has(k)) nextHomeEnv[k] = v;
+    }
+
+    const nextChat: Record<string, typeof prev.chatHistory[string]> = {};
+    for (const [k, v] of Object.entries(prev.chatHistory)) {
+      if (!removeIds.has(k)) nextChat[k] = v;
+    }
+
+    const nextActiveId =
+      preferredActiveId && remainingPets.some((p) => p.id === preferredActiveId)
+        ? preferredActiveId
+        : remainingPets.some((p) => p.id === prev.activePetId)
+          ? prev.activePetId
+          : remainingPets[0].id;
+
+    return {
+      ...prev,
+      pets: remainingPets,
+      activePetId: nextActiveId,
+      dailyRecords: prev.dailyRecords.filter((r) => !removeIds.has(r.petId)),
+      behaviorRecords: prev.behaviorRecords.filter((r) => !removeIds.has(r.petId)),
+      cognitiveRecords: prev.cognitiveRecords.filter((r) => !removeIds.has(r.petId)),
+      respiratoryRecords: prev.respiratoryRecords.filter((r) => !removeIds.has(r.petId)),
+      medicalRecords: prev.medicalRecords.filter((r) => !removeIds.has(r.petId)),
+      medications: prev.medications.filter((m) => !removeIds.has(m.petId)),
+      qolRecords: prev.qolRecords.filter((q) => !removeIds.has(q.petId)),
+      homeEnvChecked: nextHomeEnv,
+      chatHistory: nextChat,
+    };
+  };
+
   const handleDeletePet = (petId: string) => {
+    setState((prev) => removePetsAndCascade(prev, new Set([petId])));
+  };
+
+  const handleDeleteSamplePets = (keepPetId?: string) => {
     setState((prev) => {
-      if (prev.pets.length <= 1) return prev;
-      const pets = prev.pets.filter((p) => p.id !== petId);
-      return {
-        ...prev,
-        pets,
-        activePetId: prev.activePetId === petId ? pets[0].id : prev.activePetId,
-      };
+      const sampleIds = new Set(prev.pets.filter((p) => p.isSample).map((p) => p.id));
+      if (sampleIds.size === 0) return prev;
+      return removePetsAndCascade(prev, sampleIds, keepPetId);
     });
   };
 
@@ -340,6 +382,9 @@ export function App() {
       urgency: risk.level,
     },
   ];
+
+  const samplePets = state.pets.filter((p) => p.isSample);
+  const hasRealPets = state.pets.some((p) => !p.isSample);
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] pb-24 lg:pb-10">
@@ -404,7 +449,7 @@ export function App() {
             >
               {state.pets.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.ageYears}세 {p.breed})
+                  {p.isSample ? `[예시] ${p.name}` : p.name} ({p.ageYears}세 {p.breed})
                 </option>
               ))}
             </select>
@@ -420,6 +465,8 @@ export function App() {
         {activeTab === 'home' && (
           <HomeDashboard
             pet={activePet}
+            samplePets={samplePets}
+            hasRealPets={hasRealPets}
             risk={risk}
             dailyRecords={state.dailyRecords}
             medications={state.medications}
@@ -493,9 +540,12 @@ export function App() {
           <PetsAndSettings
             pets={state.pets}
             activePetId={activePet.id}
+            initialNewPetMode={openNewPetForm}
+            onConsumeNewPetMode={() => setOpenNewPetForm(false)}
             onSelectPet={(petId) => setState((prev) => ({ ...prev, activePetId: petId }))}
             onSavePet={handleSavePet}
             onDeletePet={handleDeletePet}
+            onDeleteSamplePets={handleDeleteSamplePets}
             onExportJson={handleExportJson}
             onImportJson={handleImportJson}
             onResetSampleData={handleResetSampleData}
