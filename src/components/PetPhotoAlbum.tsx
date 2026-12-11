@@ -51,6 +51,7 @@ export function PetPhotoAlbum({
 
   // Live Camera Modal state
   const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
   const [captureCaption, setCaptureCaption] = useState('');
@@ -95,6 +96,7 @@ export function PetPhotoAlbum({
     }
 
     let cancelled = false;
+    setCameraReady(false);
     setCameraError(null);
 
     const startCamera = async () => {
@@ -592,8 +594,14 @@ export function PetPhotoAlbum({
                     playsInline
                     muted
                     autoPlay
+                    onLoadedMetadata={() => setCameraReady(true)}
                     className="h-full w-full object-cover"
                   />
+                  {!cameraReady && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/70 px-4 text-center text-xs font-medium text-white">
+                      카메라 권한 확인 및 연결 중입니다...
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="capture-caption-input" className="mb-1 block text-xs font-semibold">
@@ -627,7 +635,12 @@ export function PetPhotoAlbum({
                     >
                       기기 카메라 앱
                     </button>
-                    <button type="button" onClick={handleShutterCapture} className="btn-primary">
+                    <button
+                      type="button"
+                      onClick={handleShutterCapture}
+                      disabled={!cameraReady}
+                      className="btn-primary"
+                    >
                       <Camera className="h-4 w-4" aria-hidden="true" />
                       촬영 저장
                     </button>
