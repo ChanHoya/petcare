@@ -139,6 +139,12 @@ describe('PetCare App end-to-end user journeys', () => {
     await user.click(screen.getAllByRole('button', { name: '홈' })[0]);
     expect(screen.getByRole('heading', { level: 1, name: '초코' })).toBeInTheDocument();
     expect(screen.queryByText(/현재 예시 페르소나.*체험 중입니다/)).not.toBeInTheDocument();
+
+    // Resetting back to sample personas also syncs the inline edit form
+    await user.click(screen.getAllByRole('button', { name: /반려견 관리/ })[0]);
+    await user.click(screen.getByRole('button', { name: /예시 페르소나 데이터로 초기화/ }));
+    await user.click(screen.getByRole('button', { name: '초기화 확인' }));
+    expect(screen.getByLabelText('이름 (필수)')).toHaveValue('코코');
   });
 
   it('allows keeping sample personas on registration and deleting them later in Pets tab', async () => {

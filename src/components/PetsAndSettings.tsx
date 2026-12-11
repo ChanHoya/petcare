@@ -139,6 +139,12 @@ export function PetsAndSettings({
   }, [initialNewPetMode, onConsumeNewPetMode]);
 
   useEffect(() => {
+    if (editingId !== null && (editingId !== activePet.id || !pets.some((p) => p.id === editingId))) {
+      loadPetIntoForm(activePet);
+    }
+  }, [activePet, editingId, pets]);
+
+  useEffect(() => {
     if (!sampleCleanupModal.open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
