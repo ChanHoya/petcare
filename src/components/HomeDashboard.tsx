@@ -3,11 +3,13 @@ import {
   Activity,
   AlertOctagon,
   BookOpen,
+  Camera,
   Check,
   CheckCircle2,
   ClipboardPlus,
   FileText,
   HeartPulse,
+  Images,
   MessageSquareHeart,
   Pill,
   RotateCw,
@@ -22,6 +24,8 @@ import type {
   AppTab,
   DailyHealthRecord,
   Medication,
+  PetBackdropSettings,
+  PetPhoto,
   PetProfile,
   RiskAssessmentResult,
 } from '../types/petcare';
@@ -30,6 +34,9 @@ import { RiskBadge } from './RiskBadge';
 
 interface HomeDashboardProps {
   pet: PetProfile;
+  profilePhoto: PetPhoto | null;
+  photoCount: number;
+  backdropSettings: PetBackdropSettings;
   samplePets: PetProfile[];
   hasRealPets: boolean;
   risk: RiskAssessmentResult;
@@ -45,6 +52,7 @@ interface HomeDashboardProps {
     options?: {
       recordSubTab?: string;
       careSubTab?: string;
+      petsSubTab?: 'profile' | 'album';
       diseaseId?: string;
       challengeId?: string;
       newPet?: boolean;
@@ -87,6 +95,9 @@ function getStatusCell(
 
 export function HomeDashboard({
   pet,
+  profilePhoto,
+  photoCount,
+  backdropSettings,
   samplePets,
   hasRealPets,
   risk,
@@ -196,22 +207,44 @@ export function HomeDashboard({
       {/* Primary Hero Status Panel */}
       <section className="surface-panel p-5 sm:p-6" aria-labelledby="home-pet-summary-heading">
         <div className="flex flex-col gap-4 border-b border-[var(--border-subtle)] pb-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 id="home-pet-summary-heading" className="text-2xl font-bold tracking-tight">
-                {pet.name}
-              </h1>
-              <span className="rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
-                {pet.breed} / {pet.ageYears}세 / {getLifeStageLabel(pet.ageYears)}
-              </span>
-              {pet.isSample && (
-                <span className="badge-info rounded-full px-2.5 py-0.5 text-xs font-medium">
-                  예시 프로필 (샘플 데이터)
+          <div className="flex min-w-0 items-start gap-4">
+            <button
+              type="button"
+              onClick={() => onNavigate('pets', { petsSubTab: 'album' })}
+              aria-label={`${pet.name} 사진첩 및 프로필 사진 관리`}
+              className="group relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[var(--brand-primary-border)] bg-[var(--brand-primary-soft)] transition-colors hover:border-[var(--brand-primary)]"
+            >
+              {profilePhoto ? (
+                <img
+                  src={profilePhoto.dataUrl}
+                  alt={`${pet.name} 프로필 사진`}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-full w-full flex-col items-center justify-center text-[var(--brand-primary)]">
+                  <Camera className="h-5 w-5" aria-hidden="true" />
+                  <span className="mt-0.5 text-[10px] font-semibold">사진추가</span>
                 </span>
               )}
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 id="home-pet-summary-heading" className="text-2xl font-bold tracking-tight">
+                  {pet.name}
+                </h1>
+                <span className="rounded-full bg-[var(--bg-subtle)] px-3 py-1 text-xs font-semibold text-[var(--text-secondary)]">
+                  {pet.breed} / {pet.ageYears}세 / {getLifeStageLabel(pet.ageYears)}
+                </span>
+                {pet.isSample && (
+                  <span className="badge-info rounded-full px-2.5 py-0.5 text-xs font-medium">
+                    예시 프로필 (샘플 데이터)
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 text-base font-medium text-[var(--text-primary)]">{risk.headline}</p>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{risk.summary}</p>
             </div>
-            <p className="mt-2 text-base font-medium text-[var(--text-primary)]">{risk.headline}</p>
-            <p className="mt-1 text-sm text-[var(--text-secondary)]">{risk.summary}</p>
           </div>
           <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
             <RiskBadge level={risk.level} label={risk.label} />
@@ -293,6 +326,19 @@ export function HomeDashboard({
           >
             <FileText className="h-4 w-4" aria-hidden="true" />
             병원 진료 리포트
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => onNavigate('pets', { petsSubTab: 'album' })}
+          >
+            <Images className="h-4 w-4" aria-hidden="true" />
+            사진첩·배경
+            {photoCount > 0 && (
+              <span className="rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-xs font-bold text-[var(--brand-primary)] tabular-nums">
+                {backdropSettings.mode === 'rolling' ? `롤링 ${photoCount}` : `${photoCount}장`}
+              </span>
+            )}
           </button>
         </div>
       </section>

@@ -7,9 +7,14 @@
   /* Surfaces (60% neutral warm paper, 30% structured containers) */
   --bg-canvas: #faf8f4;
   --bg-surface: #ffffff;
+  --bg-surface-glass: rgba(255, 255, 255, 0.92);
   --bg-subtle: #f3efe8;
+  --bg-subtle-glass: rgba(243, 239, 232, 0.88);
   --bg-muted: #e9e3d8;
   --bg-elevated: #ffffff;
+  --backdrop-veil-subtle: rgba(250, 248, 244, 0.86);
+  --backdrop-veil-soft: rgba(250, 248, 244, 0.78);
+  --backdrop-veil-clear: rgba(250, 248, 244, 0.68);
 
   /* Borders */
   --border-subtle: #e3dcd0;

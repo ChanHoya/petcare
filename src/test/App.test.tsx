@@ -168,4 +168,50 @@ describe('PetCare App end-to-end user journeys', () => {
     expect(petSelect.options).toHaveLength(1);
     expect(petSelect.options[0].textContent).toContain('두부');
   });
+
+  it('manages pet photo album, profile photo selection, rolling backdrop mode, and camera modal fallback', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Open Photo Album directly from Home quick action
+    await user.click(screen.getByRole('button', { name: /사진첩·배경/ }));
+    expect(screen.getByRole('heading', { level: 2, name: /코코 사진첩/ })).toBeInTheDocument();
+
+    // Initially no ambient backdrop
+    expect(screen.queryByTestId('ambient-backdrop')).not.toBeInTheDocument();
+
+    // Upload two photos
+    const fileInput = screen.getByLabelText('반려견 사진 파일 선택') as HTMLInputElement;
+    const photo1 = new File(['fake-jpeg-1'], 'walk.jpg', { type: 'image/jpeg' });
+    const photo2 = new File(['fake-jpeg-2'], 'nap.jpg', { type: 'image/jpeg' });
+    await user.upload(fileInput, [photo1, photo2]);
+
+    // Both photos appear in gallery and ambient backdrop activates in profile mode
+    expect(await screen.findByText('walk')).toBeInTheDocument();
+    expect(screen.getByText('nap')).toBeInTheDocument();
+    const backdrop = screen.getByTestId('ambient-backdrop');
+    expect(backdrop).toHaveAttribute('data-mode', 'profile');
+    expect(backdrop).toHaveAttribute('data-intensity', 'subtle');
+
+    // Switch backdrop mode to rolling & intensity to soft
+    await user.click(screen.getByRole('button', { name: '사진첩 롤링' }));
+    expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-mode', 'rolling');
+    await user.click(screen.getByRole('button', { name: '은은하게' }));
+    expect(screen.getByTestId('ambient-backdrop')).toHaveAttribute('data-intensity', 'soft');
+
+    // Turn backdrop off removes ambient layer while preserving profile photo avatar on Home
+    await user.click(screen.getByRole('button', { name: '끄기' }));
+    expect(screen.queryByTestId('ambient-backdrop')).not.toBeInTheDocument();
+
+    // Camera capture modal opens with graceful fallback when webcam unavailable
+    await user.click(screen.getByRole('button', { name: '사진 촬영하기' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /기기 카메라 \/ 파일로 촬영/ })).toBeInTheDocument();
+    await user.click(screen.getByLabelText('카메라 창 닫기'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Home displays the chosen profile avatar image
+    await user.click(screen.getAllByRole('button', { name: '홈' })[0]);
+    expect(screen.getByAltText('코코 프로필 사진')).toBeInTheDocument();
+  });
 });

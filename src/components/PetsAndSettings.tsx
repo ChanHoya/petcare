@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Dog,
   Download,
+  Images,
   Plus,
   RotateCcw,
   Sparkles,
@@ -10,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { DISEASE_GUIDES } from '../data/diseases';
+import { getPetBackdropSettings, resolveProfilePhoto } from '../lib/photoUtils';
 import type {
   BaselineAppetite,
   BaselineCognition,
@@ -20,20 +23,35 @@ import type {
   BaselineThirst,
   BaselineUrination,
   BaselineVision,
+  PetBackdropSettings,
   PetBaselineStatus,
+  PetPhoto,
   PetProfile,
 } from '../types/petcare';
 import { getLifeStageLabel } from '../types/petcare';
+import { PetPhotoAlbum } from './PetPhotoAlbum';
+
+export type PetsSubTab = 'profile' | 'album';
 
 interface PetsAndSettingsProps {
   pets: PetProfile[];
   activePetId: string;
+  photos: PetPhoto[];
+  backdropSettingsMap: Record<string, PetBackdropSettings>;
+  initialSubTab?: PetsSubTab;
   initialNewPetMode?: boolean;
   onConsumeNewPetMode?: () => void;
   onSelectPet: (petId: string) => void;
   onSavePet: (pet: PetProfile) => void;
   onDeletePet: (petId: string) => void;
   onDeleteSamplePets: (keepPetId?: string) => void;
+  onAddPhoto: (photo: Omit<PetPhoto, 'id' | 'createdAt'>) => void;
+  onUpdatePhoto: (
+    photoId: string,
+    patch: Partial<Pick<PetPhoto, 'caption' | 'takenDate' | 'includeInRolling'>>,
+  ) => void;
+  onDeletePhoto: (photoId: string) => void;
+  onUpdateBackdropSettings: (petId: string, patch: Partial<PetBackdropSettings>) => void;
   onExportJson: () => void;
   onImportJson: (jsonText: string) => boolean;
   onResetSampleData: () => void;
@@ -54,17 +72,27 @@ const DEFAULT_BASELINE: PetBaselineStatus = {
 export function PetsAndSettings({
   pets,
   activePetId,
+  photos,
+  backdropSettingsMap,
+  initialSubTab = 'profile',
   initialNewPetMode = false,
   onConsumeNewPetMode,
   onSelectPet,
   onSavePet,
   onDeletePet,
   onDeleteSamplePets,
+  onAddPhoto,
+  onUpdatePhoto,
+  onDeletePhoto,
+  onUpdateBackdropSettings,
   onExportJson,
   onImportJson,
   onResetSampleData,
 }: PetsAndSettingsProps) {
   const activePet = pets.find((p) => p.id === activePetId) ?? pets[0];
+  const activePetPhotos = photos.filter((p) => p.petId === activePet.id);
+  const activeBackdropSettings = getPetBackdropSettings(backdropSettingsMap, activePet.id);
+  const [subTab, setSubTab] = useState<PetsSubTab>(initialNewPetMode ? 'profile' : initialSubTab);
   const samplePets = pets.filter((p) => p.isSample);
   const realPets = pets.filter((p) => !p.isSample);
 
@@ -132,7 +160,12 @@ export function PetsAndSettings({
   };
 
   useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
+
+  useEffect(() => {
     if (initialNewPetMode) {
+      setSubTab('profile');
       startNewPet();
       onConsumeNewPetMode?.();
     }
@@ -235,17 +268,67 @@ export function PetsAndSettings({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">반려견 프로필 & 데이터 관리</h1>
+          <h1 className="text-2xl font-bold">반려견 프로필 · 사진첩 & 데이터 관리</h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            처음에는 예시 페르소나로 체험하고, 내 반려견을 등록하면 샘플 삭제 확인을 거쳐 우리 아이만 관리할 수 있습니다.
+            내 반려견 프로필·사진첩을 관리하고 대표 프로필 사진 또는 사진첩 롤링을 은은한 배경화면으로 설정할 수 있습니다.
           </p>
         </div>
-        <button type="button" onClick={startNewPet} className="btn-primary shrink-0">
-          <Plus className="h-4 w-4" aria-hidden="true" />내 반려견 등록하기
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <nav
+            aria-label="반려견 관리 영역"
+            className="flex gap-1 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
+          >
+            <button
+              type="button"
+              onClick={() => setSubTab('profile')}
+              aria-current={subTab === 'profile' ? 'page' : undefined}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-semibold ${
+                subTab === 'profile'
+                  ? 'bg-[var(--bg-surface)] text-[var(--brand-primary)] shadow-[var(--shadow-xs)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Dog className="h-4 w-4" aria-hidden="true" />
+              프로필 & 9대 평가
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('album')}
+              aria-current={subTab === 'album' ? 'page' : undefined}
+              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1.5 text-sm font-semibold ${
+                subTab === 'album'
+                  ? 'bg-[var(--bg-surface)] text-[var(--brand-primary)] shadow-[var(--shadow-xs)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Images className="h-4 w-4" aria-hidden="true" />
+              사진첩 & 배경 ({activePetPhotos.length})
+            </button>
+          </nav>
+
+          {subTab === 'profile' && (
+            <button type="button" onClick={startNewPet} className="btn-primary shrink-0">
+              <Plus className="h-4 w-4" aria-hidden="true" />내 반려견 등록하기
+            </button>
+          )}
+        </div>
       </header>
+
+      {subTab === 'album' ? (
+        <PetPhotoAlbum
+          pet={activePet}
+          photos={activePetPhotos}
+          backdropSettings={activeBackdropSettings}
+          onAddPhoto={onAddPhoto}
+          onUpdatePhoto={onUpdatePhoto}
+          onDeletePhoto={onDeletePhoto}
+          onUpdateBackdropSettings={(patch) => onUpdateBackdropSettings(activePet.id, patch)}
+        />
+      ) : (
+        <>
 
       {/* Sample Persona Status Banner */}
       {samplePets.length > 0 && (
@@ -298,6 +381,11 @@ export function PetsAndSettings({
       <section aria-label="등록된 반려견 목록" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {pets.map((p) => {
           const isActive = p.id === activePetId;
+          const petPhotos = photos.filter((ph) => ph.petId === p.id);
+          const petAvatar = resolveProfilePhoto(
+            petPhotos,
+            getPetBackdropSettings(backdropSettingsMap, p.id),
+          );
           return (
             <div
               key={p.id}
@@ -308,24 +396,33 @@ export function PetsAndSettings({
               }`}
             >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-base font-bold">{p.name}</span>
-                    {p.isSample ? (
-                      <span className="badge-info rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                        예시 페르소나
-                      </span>
-                    ) : (
-                      <span className="badge-safe rounded-full px-2 py-0.5 text-[11px] font-semibold">
-                        내 반려견
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-1 text-xs text-[var(--text-secondary)]">
-                    {p.breed} · {p.ageYears}세 · {p.weightKg}kg
-                  </div>
-                  <div className="mt-0.5 text-xs font-medium text-[var(--brand-primary)]">
-                    {getLifeStageLabel(p.ageYears)}
+                <div className="flex items-start gap-3">
+                  {petAvatar && (
+                    <img
+                      src={petAvatar.dataUrl}
+                      alt={`${p.name} 프로필 사진`}
+                      className="h-11 w-11 shrink-0 rounded-full border border-[var(--brand-primary-border)] object-cover"
+                    />
+                  )}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-base font-bold">{p.name}</span>
+                      {p.isSample ? (
+                        <span className="badge-info rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                          예시 페르소나
+                        </span>
+                      ) : (
+                        <span className="badge-safe rounded-full px-2 py-0.5 text-[11px] font-semibold">
+                          내 반려견
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1 text-xs text-[var(--text-secondary)]">
+                      {p.breed} · {p.ageYears}세 · {p.weightKg}kg
+                    </div>
+                    <div className="mt-0.5 text-xs font-medium text-[var(--brand-primary)]">
+                      {getLifeStageLabel(p.ageYears)}
+                    </div>
                   </div>
                 </div>
                 {pets.length > 1 && (
@@ -791,6 +888,8 @@ export function PetsAndSettings({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -296,6 +296,33 @@ export interface ChatMessage {
 
 export type AppTab = 'home' | 'record' | 'analysis' | 'care' | 'hospital' | 'pets';
 
+export type BackdropMode = 'profile' | 'rolling' | 'off';
+export type BackdropIntensity = 'subtle' | 'soft' | 'clear';
+
+export interface PetPhoto {
+  id: string;
+  petId: string;
+  dataUrl: string;
+  caption: string;
+  takenDate: string; // YYYY-MM-DD
+  createdAt: string; // ISO
+  includeInRolling: boolean;
+}
+
+export interface PetBackdropSettings {
+  mode: BackdropMode;
+  intensity: BackdropIntensity;
+  intervalSeconds: 12 | 20 | 30;
+  profilePhotoId: string | null;
+}
+
+export const DEFAULT_BACKDROP_SETTINGS: PetBackdropSettings = {
+  mode: 'profile',
+  intensity: 'subtle',
+  intervalSeconds: 20,
+  profilePhotoId: null,
+};
+
 export interface PetCareStoreState {
   version: number;
   pets: PetProfile[];
@@ -309,6 +336,7 @@ export interface PetCareStoreState {
   qolRecords: QolAssessment[];
   homeEnvChecked: Record<string, string[]>;
   chatHistory: Record<string, ChatMessage[]>;
+  backdropSettings: Record<string, PetBackdropSettings>;
 }
 
 export function getLifeStage(ageYears: number): LifeStage {

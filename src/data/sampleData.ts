@@ -578,5 +578,6 @@ export function createSampleState(baseDate: Date = new Date()): PetCareStoreStat
         },
       ],
     },
+    backdropSettings: {},
   };
 }

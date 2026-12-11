@@ -8,13 +8,26 @@ import {
   PawPrint,
   Stethoscope,
 } from 'lucide-react';
+import { AmbientBackdrop } from './components/AmbientBackdrop';
 import { AnalysisAndAI } from './components/AnalysisAndAI';
 import { CareContentHub, type CareSubTab } from './components/CareContentHub';
 import { HomeDashboard } from './components/HomeDashboard';
 import { HospitalAndReport } from './components/HospitalAndReport';
-import { PetsAndSettings } from './components/PetsAndSettings';
+import { PetsAndSettings, type PetsSubTab } from './components/PetsAndSettings';
 import { RecordHub, type RecordSubTab } from './components/RecordHub';
 import { generateAdvisorReply } from './lib/aiAdvisor';
+import {
+  clearAllPhotos,
+  deletePhotoRecord,
+  deletePhotosByPetIds,
+  loadAllPhotos,
+  savePhotoRecord,
+} from './lib/photoStorage';
+import {
+  getPetBackdropSettings,
+  resolveBackdropPool,
+  resolveProfilePhoto,
+} from './lib/photoUtils';
 import { evaluatePetRisk } from './lib/riskEngine';
 import {
   exportStateJson,
@@ -31,7 +44,9 @@ import type {
   DailyHealthRecord,
   MedicalRecord,
   Medication,
+  PetBackdropSettings,
   PetCareStoreState,
+  PetPhoto,
   PetProfile,
   QolAssessment,
   RespiratoryRecord,
@@ -59,12 +74,24 @@ function getInitialTabFromUrl(): AppTab {
 
 export function App() {
   const [state, setState] = useState<PetCareStoreState>(() => loadState());
+  const [photos, setPhotos] = useState<PetPhoto[]>([]);
   const [activeTab, setActiveTab] = useState<AppTab>(() => getInitialTabFromUrl());
   const [recordSubTab, setRecordSubTab] = useState<RecordSubTab>('daily');
   const [careSubTab, setCareSubTab] = useState<CareSubTab>('diseases');
+  const [petsSubTab, setPetsSubTab] = useState<PetsSubTab>('profile');
   const [focusedDiseaseId, setFocusedDiseaseId] = useState<string | undefined>(undefined);
   const [focusedChallengeId, setFocusedChallengeId] = useState<string | undefined>(undefined);
   const [openNewPetForm, setOpenNewPetForm] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void loadAllPhotos().then((loaded) => {
+      if (active) setPhotos(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     saveState(state);
@@ -108,6 +135,7 @@ export function App() {
     options?: {
       recordSubTab?: string;
       careSubTab?: string;
+      petsSubTab?: PetsSubTab;
       diseaseId?: string;
       challengeId?: string;
       newPet?: boolean;
@@ -120,6 +148,9 @@ export function App() {
     if (options?.careSubTab) {
       setCareSubTab(options.careSubTab as CareSubTab);
     }
+    if (options?.petsSubTab) {
+      setPetsSubTab(options.petsSubTab);
+    }
     if (options?.diseaseId) {
       setFocusedDiseaseId(options.diseaseId);
     }
@@ -127,6 +158,7 @@ export function App() {
       setFocusedChallengeId(options.challengeId);
     }
     if (options?.newPet) {
+      setPetsSubTab('profile');
       setOpenNewPetForm(true);
     }
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -316,6 +348,11 @@ export function App() {
       if (!removeIds.has(k)) nextChat[k] = v;
     }
 
+    const nextBackdrop: Record<string, PetBackdropSettings> = {};
+    for (const [k, v] of Object.entries(prev.backdropSettings ?? {})) {
+      if (!removeIds.has(k)) nextBackdrop[k] = v;
+    }
+
     const nextActiveId =
       preferredActiveId && remainingPets.some((p) => p.id === preferredActiveId)
         ? preferredActiveId
@@ -336,18 +373,102 @@ export function App() {
       qolRecords: prev.qolRecords.filter((q) => !removeIds.has(q.petId)),
       homeEnvChecked: nextHomeEnv,
       chatHistory: nextChat,
+      backdropSettings: nextBackdrop,
     };
   };
 
   const handleDeletePet = (petId: string) => {
-    setState((prev) => removePetsAndCascade(prev, new Set([petId])));
+    const removeIds = new Set([petId]);
+    setState((prev) => removePetsAndCascade(prev, removeIds));
+    setPhotos((prev) => prev.filter((ph) => ph.petId !== petId));
+    void deletePhotosByPetIds(removeIds);
   };
 
   const handleDeleteSamplePets = (keepPetId?: string) => {
+    const sampleIds = new Set(state.pets.filter((p) => p.isSample).map((p) => p.id));
+    if (sampleIds.size === 0) return;
+    setState((prev) => removePetsAndCascade(prev, sampleIds, keepPetId));
+    setPhotos((prev) => prev.filter((ph) => !sampleIds.has(ph.petId)));
+    void deletePhotosByPetIds(sampleIds);
+  };
+
+  const handleAddPhoto = (photoInput: Omit<PetPhoto, 'id' | 'createdAt'>) => {
+    const newPhoto: PetPhoto = {
+      ...photoInput,
+      id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setPhotos((prev) => [newPhoto, ...prev]);
+    void savePhotoRecord(newPhoto);
+
+    // If this pet doesn't have a profile photo yet, auto-assign this photo as its profile photo
     setState((prev) => {
-      const sampleIds = new Set(prev.pets.filter((p) => p.isSample).map((p) => p.id));
-      if (sampleIds.size === 0) return prev;
-      return removePetsAndCascade(prev, sampleIds, keepPetId);
+      const currentSettings = getPetBackdropSettings(prev.backdropSettings, newPhoto.petId);
+      if (currentSettings.profilePhotoId) return prev;
+      return {
+        ...prev,
+        backdropSettings: {
+          ...prev.backdropSettings,
+          [newPhoto.petId]: {
+            ...currentSettings,
+            profilePhotoId: newPhoto.id,
+          },
+        },
+      };
+    });
+  };
+
+  const handleUpdatePhoto = (
+    photoId: string,
+    patch: Partial<Pick<PetPhoto, 'caption' | 'takenDate' | 'includeInRolling'>>,
+  ) => {
+    setPhotos((prev) => {
+      const next = prev.map((ph) => (ph.id === photoId ? { ...ph, ...patch } : ph));
+      const updated = next.find((ph) => ph.id === photoId);
+      if (updated) void savePhotoRecord(updated);
+      return next;
+    });
+  };
+
+  const handleDeletePhoto = (photoId: string) => {
+    const target = photos.find((ph) => ph.id === photoId);
+    const remainingForPet = target
+      ? photos.filter((ph) => ph.petId === target.petId && ph.id !== photoId)
+      : [];
+    setPhotos((prev) => prev.filter((ph) => ph.id !== photoId));
+    void deletePhotoRecord(photoId);
+
+    if (target) {
+      setState((prev) => {
+        const currentSettings = getPetBackdropSettings(prev.backdropSettings, target.petId);
+        if (currentSettings.profilePhotoId !== photoId) return prev;
+        return {
+          ...prev,
+          backdropSettings: {
+            ...prev.backdropSettings,
+            [target.petId]: {
+              ...currentSettings,
+              profilePhotoId: remainingForPet[0]?.id ?? null,
+            },
+          },
+        };
+      });
+    }
+  };
+
+  const handleUpdateBackdropSettings = (petId: string, patch: Partial<PetBackdropSettings>) => {
+    setState((prev) => {
+      const current = getPetBackdropSettings(prev.backdropSettings, petId);
+      return {
+        ...prev,
+        backdropSettings: {
+          ...prev.backdropSettings,
+          [petId]: {
+            ...current,
+            ...patch,
+          },
+        },
+      };
     });
   };
 
@@ -371,6 +492,8 @@ export function App() {
 
   const handleResetSampleData = () => {
     setState(resetState());
+    setPhotos([]);
+    void clearAllPhotos();
   };
 
   const currentMessages = state.chatHistory[activePet.id] ?? [
@@ -385,11 +508,27 @@ export function App() {
 
   const samplePets = state.pets.filter((p) => p.isSample);
   const hasRealPets = state.pets.some((p) => !p.isSample);
+  const activePetPhotos = useMemo(
+    () => photos.filter((ph) => ph.petId === activePet.id),
+    [photos, activePet.id],
+  );
+  const activeBackdropSettings = getPetBackdropSettings(state.backdropSettings, activePet.id);
+  const activeProfilePhoto = resolveProfilePhoto(activePetPhotos, activeBackdropSettings);
+  const hasActiveBackdrop =
+    resolveBackdropPool(activePetPhotos, activeBackdropSettings).length > 0;
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] pb-24 lg:pb-10">
+    <div
+      className={`relative min-h-screen bg-[var(--bg-canvas)] pb-24 lg:pb-10 ${
+        hasActiveBackdrop ? 'has-ambient-backdrop' : ''
+      }`}
+    >
+      {/* Subtle Non-Intrusive Ambient Pet Photo Backdrop */}
+      <AmbientBackdrop photos={activePetPhotos} settings={activeBackdropSettings} />
+
+      <div className="relative z-10">
       {/* Top Navigation Bar */}
-      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-sm">
+      <header className="no-print sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/92 backdrop-blur-md">
         <div
           className="mx-auto flex items-center justify-between gap-4 px-4 py-3 sm:px-6"
           style={{ maxWidth: 'var(--container-max)' }}
@@ -433,6 +572,20 @@ export function App() {
 
           {/* Active Pet Switcher */}
           <div className="flex items-center gap-2">
+            {activeProfilePhoto && (
+              <button
+                type="button"
+                onClick={() => handleNavigate('pets', { petsSubTab: 'album' })}
+                aria-label={`${activePet.name} 사진첩 열기`}
+                className="hidden h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[var(--brand-primary-border)] sm:block"
+              >
+                <img
+                  src={activeProfilePhoto.dataUrl}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            )}
             <label htmlFor="header-pet-select" className="sr-only">
               관리할 반려견 선택
             </label>
@@ -465,6 +618,9 @@ export function App() {
         {activeTab === 'home' && (
           <HomeDashboard
             pet={activePet}
+            profilePhoto={activeProfilePhoto}
+            photoCount={activePetPhotos.length}
+            backdropSettings={activeBackdropSettings}
             samplePets={samplePets}
             hasRealPets={hasRealPets}
             risk={risk}
@@ -540,12 +696,19 @@ export function App() {
           <PetsAndSettings
             pets={state.pets}
             activePetId={activePet.id}
+            photos={photos}
+            backdropSettingsMap={state.backdropSettings ?? {}}
+            initialSubTab={petsSubTab}
             initialNewPetMode={openNewPetForm}
             onConsumeNewPetMode={() => setOpenNewPetForm(false)}
             onSelectPet={(petId) => setState((prev) => ({ ...prev, activePetId: petId }))}
             onSavePet={handleSavePet}
             onDeletePet={handleDeletePet}
             onDeleteSamplePets={handleDeleteSamplePets}
+            onAddPhoto={handleAddPhoto}
+            onUpdatePhoto={handleUpdatePhoto}
+            onDeletePhoto={handleDeletePhoto}
+            onUpdateBackdropSettings={handleUpdateBackdropSettings}
             onExportJson={handleExportJson}
             onImportJson={handleImportJson}
             onResetSampleData={handleResetSampleData}
@@ -562,6 +725,7 @@ export function App() {
           펫케어(PetCare)는 애완·노견의 건강 관찰 기록과 일상 돌봄 정보를 체계화하기 위한 도구입니다. 모든 분석 결과와 AI 상담, 케어 콘텐츠는 수의사의 의학적 진단과 치료를 대체하지 않습니다.
         </p>
       </footer>
+      </div>
 
       {/* Mobile Bottom Navigation */}
       <nav

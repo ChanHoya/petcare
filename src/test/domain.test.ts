@@ -7,9 +7,17 @@ import {
 } from '../data/lifeChallenges';
 import { createSampleState } from '../data/sampleData';
 import { generateAdvisorReply } from '../lib/aiAdvisor';
+import {
+  clearAllPhotos,
+  deletePhotosByPetIds,
+  loadAllPhotos,
+  savePhotoRecord,
+} from '../lib/photoStorage';
+import { resolveBackdropPool, resolveProfilePhoto } from '../lib/photoUtils';
 import { parseQuickLogText } from '../lib/quickLogParser';
 import { evaluatePetRisk } from '../lib/riskEngine';
 import { exportStateJson, parseImportedState } from '../lib/storage';
+import { DEFAULT_BACKDROP_SETTINGS, type PetPhoto } from '../types/petcare';
 
 describe('PetCare veterinary content datasets', () => {
   it('provides 10 comprehensive disease guides, 8 life challenges, 15 env checks, and 6 emergency guides', () => {
@@ -214,5 +222,75 @@ describe('storage JSON export & import validation', () => {
     expect(parsed?.pets).toHaveLength(2);
     expect(parseImportedState('{"bad": true}')).toBeNull();
     expect(parseImportedState('not-json')).toBeNull();
+  });
+});
+
+describe('photoUtils & photoStorage (pet album and ambient backdrop resolution)', () => {
+  const samplePhotos: PetPhoto[] = [
+    {
+      id: 'p1',
+      petId: 'pet-a',
+      dataUrl: 'data:image/png;base64,AAA',
+      caption: '산책 사진',
+      takenDate: '2026-12-10',
+      createdAt: '2026-12-10T10:00:00Z',
+      includeInRolling: true,
+    },
+    {
+      id: 'p2',
+      petId: 'pet-a',
+      dataUrl: 'data:image/png;base64,BBB',
+      caption: '낮잠 사진',
+      takenDate: '2026-12-11',
+      createdAt: '2026-12-11T10:00:00Z',
+      includeInRolling: false,
+    },
+  ];
+
+  it('resolves profile photo and rolling pool accurately across modes', () => {
+    expect(resolveProfilePhoto(samplePhotos, DEFAULT_BACKDROP_SETTINGS)?.id).toBe('p1');
+    expect(
+      resolveProfilePhoto(samplePhotos, { ...DEFAULT_BACKDROP_SETTINGS, profilePhotoId: 'p2' })?.id,
+    ).toBe('p2');
+
+    // Profile mode returns only the chosen profile photo
+    expect(
+      resolveBackdropPool(samplePhotos, {
+        ...DEFAULT_BACKDROP_SETTINGS,
+        mode: 'profile',
+        profilePhotoId: 'p2',
+      }).map((p) => p.id),
+    ).toEqual(['p2']);
+
+    // Rolling mode honors includeInRolling filter
+    expect(
+      resolveBackdropPool(samplePhotos, {
+        ...DEFAULT_BACKDROP_SETTINGS,
+        mode: 'rolling',
+      }).map((p) => p.id),
+    ).toEqual(['p1']);
+
+    // Off mode returns empty pool
+    expect(
+      resolveBackdropPool(samplePhotos, {
+        ...DEFAULT_BACKDROP_SETTINGS,
+        mode: 'off',
+      }),
+    ).toEqual([]);
+  });
+
+  it('persists and cascade-deletes photos by petId cleanly', async () => {
+    await clearAllPhotos();
+    await savePhotoRecord(samplePhotos[0]);
+    await savePhotoRecord({ ...samplePhotos[1], id: 'p3', petId: 'pet-b' });
+
+    const all = await loadAllPhotos();
+    expect(all).toHaveLength(2);
+
+    await deletePhotosByPetIds(new Set(['pet-a']));
+    const remaining = await loadAllPhotos();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].petId).toBe('pet-b');
+    await clearAllPhotos();
   });
 });

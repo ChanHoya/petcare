@@ -54,6 +54,20 @@
   box-shadow: var(--shadow-xs);
 }
 
+.has-ambient-backdrop .surface-panel {
+  background-color: var(--bg-surface-glass);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.has-ambient-backdrop .surface-subtle {
+  background-color: var(--bg-subtle-glass);
+}
+
+.ambient-backdrop-img {
+  transition: opacity 900ms var(--ease-standard);
+}
+
 .surface-subtle {
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-subtle);

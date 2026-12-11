@@ -36,6 +36,7 @@ export function loadState(): PetCareStoreState {
       qolRecords: Array.isArray(parsed.qolRecords) ? parsed.qolRecords : fallback.qolRecords,
       homeEnvChecked: parsed.homeEnvChecked ?? {},
       chatHistory: parsed.chatHistory ?? {},
+      backdropSettings: parsed.backdropSettings ?? {},
     };
   } catch {
     return createSampleState();
@@ -84,6 +85,7 @@ export function parseImportedState(jsonText: string): PetCareStoreState | null {
       qolRecords: Array.isArray(parsed.qolRecords) ? parsed.qolRecords : [],
       homeEnvChecked: parsed.homeEnvChecked ?? {},
       chatHistory: parsed.chatHistory ?? {},
+      backdropSettings: parsed.backdropSettings ?? {},
     };
   } catch {
     return null;
